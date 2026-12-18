@@ -1,4 +1,3 @@
-// Habit Tracker — весь C#-код в одном файле (MVVM + EF Core + SQLite).
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.ObjectModel;
@@ -13,24 +12,38 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 namespace HabitTracker;
+///Сущность привычки, хранимая в таблице Habits
 public sealed class Habit
 {
+    ///Первичный ключ привычки
     public int Id { get; set; }
+    /// Название привычки
     public string Name { get; set; } = string.Empty;
+    /// Цвет привычки в формате #RRGGBB
     public string ColorHex { get; set; } = "#7C5CFF";
+    /// Дата и время создания привычки 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// Отметки выполнения привычки 
     public List<HabitEntry> Entries { get; set; } = new();
 }
+/// Сущность отметки выполнения привычки за конкретный день
 public sealed class HabitEntry
 {
+    /// Первичный ключ отметки
     public int Id { get; set; }
+    /// Внешний ключ на привычку
     public int HabitId { get; set; }
+    /// Навигационное свойство привычки
     public Habit? Habit { get; set; }
+    /// Дата, за которую поставлена отметка
     public DateOnly Date { get; set; }
 }
+/// Контекст EF Core для базы данных 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    /// Таблица привычек
     public DbSet<Habit> Habits => Set<Habit>();
+    /// Таблица отметок выполнения
     public DbSet<HabitEntry> Entries => Set<HabitEntry>();
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -45,9 +58,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         e.Property(x => x.Date).IsRequired();
     }
 }
+/// Фабрика короткоживущих контекстов 
 public sealed class AppDbContextFactory(string databasePath) : IDbContextFactory<AppDbContext>
 {
     private readonly DbContextOptions<AppDbContext> _options = Build(databasePath);
+    /// Создаёт новый контекст БД с настроенным подключением 
     public AppDbContext CreateDbContext() => new(_options);
     private static DbContextOptions<AppDbContext> Build(string path)
     {
@@ -58,31 +73,49 @@ public sealed class AppDbContextFactory(string databasePath) : IDbContextFactory
         return new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
     }
 }
+/// Контракт хранилища привычек и отметок выполнения
 public interface IHabitRepository
 {
+    /// Возвращает все привычки вместе с их отметками
     Task<IReadOnlyList<Habit>> GetHabitsAsync(CancellationToken ct = default);
+    /// Добавляет новую привычку и возвращает сохранённую сущность
     Task<Habit> AddHabitAsync(string name, string color, CancellationToken ct = default);
+    /// Изменяет название и цвет привычки
+    Task UpdateHabitAsync(int id, string name, string color, CancellationToken ct = default);
+    /// Удаляет привычку вместе с её отметками
     Task DeleteHabitAsync(int id, CancellationToken ct = default);
+    /// Ставит или снимает отметку выполнения привычки за день
     Task SetEntryAsync(int id, DateOnly date, bool done, CancellationToken ct = default);
 }
+/// Реализация хранилища 
 public sealed class HabitRepository(IDbContextFactory<AppDbContext> factory) : IHabitRepository
 {
+    /// Возвращает все привычки вместе с их отметками
     public async Task<IReadOnlyList<Habit>> GetHabitsAsync(CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         return await db.Habits.AsNoTracking().Include(h => h.Entries).OrderByDescending(h => h.CreatedAt).ToListAsync(ct);
     }
+    /// Добавляет новую привычку и возвращает сохранённую сущность
     public async Task<Habit> AddHabitAsync(string name, string color, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var habit = new Habit { Name = name.Trim(), ColorHex = color, CreatedAt = DateTime.UtcNow };
         db.Habits.Add(habit); await db.SaveChangesAsync(ct); return habit;
     }
+    /// Изменяет название и цвет привычки
+    public async Task UpdateHabitAsync(int id, string name, string color, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await db.Habits.Where(h => h.Id == id).ExecuteUpdateAsync(s => s.SetProperty(h => h.Name, name.Trim()).SetProperty(h => h.ColorHex, color), ct);
+    }
+    /// Удаляет привычку вместе с её отметками
     public async Task DeleteHabitAsync(int id, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         await db.Habits.Where(h => h.Id == id).ExecuteDeleteAsync(ct);
     }
+    /// Ставит или снимает отметку выполнения привычки за день
     public async Task SetEntryAsync(int id, DateOnly date, bool done, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
@@ -92,13 +125,18 @@ public sealed class HabitRepository(IDbContextFactory<AppDbContext> factory) : I
         await db.SaveChangesAsync(ct);
     }
 }
+/// Контракт диалогов, отделяющий ViewModel от WPF-окон
 public interface IDialogService
 {
+    /// Показывает запрос подтверждения и возвращает true при согласии
     bool Confirm(string title, string message);
+    /// Показывает пользователю сообщение об ошибке
     void ShowError(string title, string message);
 }
+/// Реализация диалогов на стандартных MessageBox
 public sealed class DialogService : IDialogService
 {
+    /// Показывает запрос подтверждения и возвращает true при согласии
     public bool Confirm(string title, string message)
     {
         var w = Owner();
@@ -106,6 +144,7 @@ public sealed class DialogService : IDialogService
             : MessageBox.Show(w, message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         return r == MessageBoxResult.Yes;
     }
+    /// Показывает пользователю сообщение об ошибке
     public void ShowError(string title, string message)
     {
         var w = Owner();
@@ -114,9 +153,11 @@ public sealed class DialogService : IDialogService
     }
     private static Window? Owner() => Application.Current?.MainWindow is { IsLoaded: true } w ? w : null;
 }
+/// Оформление системного заголовка окна Windows
 public static class WindowChrome
 {
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    /// Включает тёмный заголовок окна в 
     public static void ApplyDarkTitleBar(Window window)
     {
         try
@@ -127,8 +168,34 @@ public static class WindowChrome
         catch { }
     }
 }
+/// Ждёт наступления нового календарного дня и сообщает об этом ViewModel
+public interface IDayChangeNotifier : IDisposable
+{
+    /// Событие возникает после полуночи при смене системной даты
+    event Action? DayChanged;
+}
+/// Отслеживает смену системной даты с помощью DispatcherTimer
+public sealed class DayChangeNotifier : IDayChangeNotifier
+{
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private DateTime _day = DateTime.Today;
+    ///Создаёт таймер и начинает отслеживание даты
+    public DayChangeNotifier() { _timer.Tick += OnTick; _timer.Start(); }
+    /// Событие возникает после полуночи при смене системной даты
+    public event Action? DayChanged;
+    /// Останавливает таймер и освобождает его ресурсы
+    public void Dispose() { _timer.Stop(); _timer.Tick -= OnTick; }
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (DateTime.Today == _day) return;
+        _day = DateTime.Today;
+        DayChanged?.Invoke();
+    }
+}
+/// Базовый класс ViewModel с уведомлением об изменении свойств
 public abstract class ObservableObject : INotifyPropertyChanged
 {
+    /// Событие изменения свойства для обновления привязок WPF
     public event PropertyChangedEventHandler? PropertyChanged;
     protected bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
@@ -138,11 +205,15 @@ public abstract class ObservableObject : INotifyPropertyChanged
     protected void OnPropertyChanged([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new(name));
 }
+/// Асинхронная команда ICommand с защитой от повторного запуска
 public sealed class AsyncRelayCommand(Func<object?, Task> run, Func<object?, bool>? canRun = null, Action<Exception>? onError = null) : ICommand
 {
     private bool _running;
+    /// Событие изменения доступности команды
     public event EventHandler? CanExecuteChanged;
+    /// Проверяет, можно ли выполнить команду прямо сейчас
     public bool CanExecute(object? p) => !_running && (canRun?.Invoke(p) ?? true);
+    /// Выполняет команду, блокируя повторный запуск и передавая ошибки обработчику
     public async void Execute(object? p)
     {
         if (!CanExecute(p)) return;
@@ -150,45 +221,71 @@ public sealed class AsyncRelayCommand(Func<object?, Task> run, Func<object?, boo
         try { await run(p); } catch (Exception ex) { onError?.Invoke(ex); }
         finally { _running = false; RaiseCanExecuteChanged(); }
     }
+    /// Уведомляет WPF о необходимости перепроверить CanExecute
     public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
+/// ViewModel одного дня недельной полоски привычки
 public sealed class HabitDayViewModel : ObservableObject
 {
     private static readonly string[] Weekdays = { "пн", "вт", "ср", "чт", "пт", "сб", "вс" };
     private bool _done;
+    /// Создаёт день с датой, отметкой и командой переключения
     public HabitDayViewModel(DateOnly date, bool done, Func<HabitDayViewModel, Task> toggle)
     {
         Date = date; _done = done;
         ToggleCommand = new(_ => toggle(this), _ => CanToggle);
     }
+    /// Дата, которую представляет плитка
     public DateOnly Date { get; }
+    /// Короткое название дня недели (пн–вс)
     public string WeekdayLabel => Weekdays[((int)Date.DayOfWeek + 6) % 7];
+    /// Число месяца для отображения в плитке
     public string DayNumber => Date.Day.ToString(CultureInfo.InvariantCulture);
+    /// Совпадает ли дата с системной датой компьютера
     public bool IsToday => Date == DateOnly.FromDateTime(DateTime.Today);
+    /// Разрешено ли менять отметку (только для сегодняшнего дня)
     public bool CanToggle => IsToday;
+    /// Подсказка при наведении на плитку дня
     public string ToggleHint => IsToday ? "Отметить выполнение за сегодня" : "Прошедший день изменить нельзя";
+    /// Отмечен ли день как выполненный
     public bool IsDone { get => _done; set => SetProperty(ref _done, value); }
+    /// Команда переключения отметки дня
     public AsyncRelayCommand ToggleCommand { get; }
 }
+/// ViewModel одной привычки: серия, дни и редактирование
 public sealed class HabitViewModel : ObservableObject
 {
     private readonly Habit _habit;
     private readonly Func<int, DateOnly, bool, Task> _setEntry;
+    private readonly Func<int, string, string, Task> _updateHabit;
     private readonly Action _onChanged;
     private readonly Action<Exception> _onError;
     private readonly HashSet<DateOnly> _completedDates;
-    public HabitViewModel(Habit habit, Func<int, DateOnly, bool, Task> setEntry, Action changed, Action<Exception> error)
+    private bool _isEditing;
+    private string _editName = "";
+    private string _editColor = "";
+    /// Создаёт ViewModel привычки и подписывает её на сохранение изменений
+    public HabitViewModel(Habit habit, Func<int, DateOnly, bool, Task> setEntry, Func<int, string, string, Task> updateHabit, Action changed, Action<Exception> error)
     {
-        _habit = habit; _setEntry = setEntry; _onChanged = changed; _onError = error;
+        _habit = habit; _setEntry = setEntry; _updateHabit = updateHabit; _onChanged = changed; _onError = error;
         _completedDates = habit.Entries.Select(e => e.Date).ToHashSet();
+        EditCommand = new(_ => { StartEdit(); return Task.CompletedTask; });
+        SaveEditCommand = new(_ => SaveEditAsync(), _ => !string.IsNullOrWhiteSpace(EditName), _onError);
+        CancelEditCommand = new(_ => { CancelEdit(); return Task.CompletedTask; });
         RefreshDays();
     }
+    /// Идентификатор привычки в базе данных
     public int Id => _habit.Id;
+    /// Отображаемое название привычки
     public string Name => _habit.Name;
+    /// Цвет привычки в формате #RRGGBB
     public string ColorHex => _habit.ColorHex;
+    /// Коллекция семи дней недельной полоски
     public ObservableCollection<HabitDayViewModel> Days { get; } = new();
+    /// Отмечена ли привычка за сегодняшний день
     public bool IsCompletedToday => _completedDates.Contains(Today);
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+    /// Текущая серия дней подряд по правилу BR1
     public int Streak
     {
         get
@@ -198,14 +295,48 @@ public sealed class HabitViewModel : ObservableObject
             return n;
         }
     }
+    /// <summary>Текст серии для интерфейса
     public string StreakText => Streak == 0
         ? "Серия ещё не начата"
         : $"🔥 {Streak} {Words.Plural(Streak, "день", "дня", "дней")} подряд";
+    /// Открыт ли режим редактирования названия и цвета
+    public bool IsEditing => _isEditing;
+    /// Показывать ли обычный вид карточки
+    public bool IsNotEditing => !_isEditing;
+    /// Название привычки, редактируемое в карточке
+    public string EditName { get => _editName; set { if (SetProperty(ref _editName, value)) SaveEditCommand.RaiseCanExecuteChanged(); } }
+    /// Цвет привычки, выбираемый при редактировании
+    public string EditColor { get => _editColor; set => SetProperty(ref _editColor, value); }
+    /// Команда перехода в режим редактирования
+    public AsyncRelayCommand EditCommand { get; }
+    /// Команда сохранения изменённых названия и цвета
+    public AsyncRelayCommand SaveEditCommand { get; }
+    /// Команда отмены редактирования
+    public AsyncRelayCommand CancelEditCommand { get; }
+    /// Перестраивает полоску из семи дней, заканчивая сегодняшним
     public void RefreshDays()
     {
         Days.Clear();
         for (var i = 6; i >= 0; i--) { var d = Today.AddDays(-i); Days.Add(new(d, _completedDates.Contains(d), ToggleDayAsync)); }
         Notify();
+    }
+    private void StartEdit()
+    {
+        EditName = _habit.Name; EditColor = _habit.ColorHex; SetEditing(true);
+    }
+    private void CancelEdit() => SetEditing(false);
+    private void SetEditing(bool value)
+    {
+        _isEditing = value; OnPropertyChanged(nameof(IsEditing)); OnPropertyChanged(nameof(IsNotEditing));
+    }
+    private async Task SaveEditAsync()
+    {
+        var name = EditName.Trim(); if (name.Length == 0) return;
+        try { await _updateHabit(_habit.Id, name, EditColor); }
+        catch (Exception ex) { _onError(ex); return; }
+        _habit.Name = name; _habit.ColorHex = EditColor;
+        OnPropertyChanged(nameof(Name)); OnPropertyChanged(nameof(ColorHex));
+        SetEditing(false);
     }
     private async Task ToggleDayAsync(HabitDayViewModel day)
     {
@@ -228,40 +359,54 @@ public sealed class HabitViewModel : ObservableObject
 }
 internal static class Words
 {
+    /// Подбирает правильную форму слова по числу
     public static string Plural(int n, string one, string few, string many) =>
         n % 100 is >= 11 and <= 14 ? many : (n % 10) switch { 1 => one, 2 or 3 or 4 => few, _ => many };
 }
+/// Главная ViewModel: список привычек, добавление, редактирование, удаление и сводка
 public sealed class MainViewModel : ObservableObject, IDisposable
 {
+    /// Цвет привычки по умолчанию
     public const string DefaultColor = "#7C5CFF";
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
     private readonly IHabitRepository _repository;
     private readonly IDialogService _dialogs;
-    private readonly DispatcherTimer _timer;
-    private DateTime _day = DateTime.Today;
+    private readonly IDayChangeNotifier _dayNotifier;
     private bool _ready;
     private string _name = "", _color = DefaultColor, _date = "", _best = "—", _progress = "Нет привычек", _count = "0 привычек";
     private double _today;
-    public MainViewModel(IHabitRepository repo, IDialogService dialogs)
+    /// Создаёт главную ViewModel и инициализирует команды
+    public MainViewModel(IHabitRepository repo, IDialogService dialogs, IDayChangeNotifier dayNotifier)
     {
-        _repository = repo; _dialogs = dialogs;
+        _repository = repo; _dialogs = dialogs; _dayNotifier = dayNotifier;
         AddHabitCommand = new(_ => AddHabitAsync(), _ => _ready && !string.IsNullOrWhiteSpace(NewHabitName), ShowError);
         DeleteHabitCommand = new(p => DeleteHabitAsync((HabitViewModel)p!), p => p is HabitViewModel, ShowError);
+        _dayNotifier.DayChanged += OnDayChanged;
         UpdateDateText(); RefreshSummary();
-        _timer = new() { Interval = TimeSpan.FromSeconds(30) };
-        _timer.Tick += OnTick; _timer.Start();
     }
+    /// Коллекция привычек для отображения в списке
     public ObservableCollection<HabitViewModel> Habits { get; } = new();
+    /// Команда добавления новой привычки
     public AsyncRelayCommand AddHabitCommand { get; }
+    /// Команда удаления привычки
     public AsyncRelayCommand DeleteHabitCommand { get; }
+    /// Текст поля ввода новой привычки
     public string NewHabitName { get => _name; set { if (SetProperty(ref _name, value)) AddHabitCommand.RaiseCanExecuteChanged(); } }
+    /// Выбранный цвет новой привычки
     public string SelectedColor { get => _color; set => SetProperty(ref _color, value); }
+    /// Отформатированная текущая дата для заголовка окна
     public string DateText { get => _date; private set => SetProperty(ref _date, value); }
+    /// Текст лучшей серии среди привычек
     public string BestStreakText { get => _best; private set => SetProperty(ref _best, value); }
+    /// Текст прогресса выполнения привычек за сегодня
     public string ProgressText { get => _progress; private set => SetProperty(ref _progress, value); }
+    /// Текст количества привычек
     public string CountText { get => _count; private set => SetProperty(ref _count, value); }
+    /// Процент выполненных привычек за сегодня
     public double TodayProgress { get => _today; private set => SetProperty(ref _today, value); }
+    /// Признак того, что список привычек пуст
     public bool IsEmpty => Habits.Count == 0;
+    /// Загружает привычки из базы данных при старте приложения
     public async Task InitializeAsync()
     {
         if (_ready) return;
@@ -274,8 +419,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         catch (Exception ex) { _dialogs.ShowError("Не удалось загрузить данные", ex.Message); }
         finally { _ready = true; AddHabitCommand.RaiseCanExecuteChanged(); }
     }
-    public void Dispose() { _timer.Stop(); _timer.Tick -= OnTick; }
-    private HabitViewModel CreateHabitViewModel(Habit h) => new(h, (id, date, done) => _repository.SetEntryAsync(id, date, done), RefreshSummary, ShowError);
+    /// Отписывается от источника смены даты и освобождает его ресурсы
+    public void Dispose()
+    {
+        _dayNotifier.DayChanged -= OnDayChanged;
+        _dayNotifier.Dispose();
+    }
+    private void OnDayChanged()
+    {
+        foreach (var h in Habits) h.RefreshDays();
+        UpdateDateText(); RefreshSummary();
+    }
+    private HabitViewModel CreateHabitViewModel(Habit h) => new(h, (id, date, done) => _repository.SetEntryAsync(id, date, done), (id, name, color) => _repository.UpdateHabitAsync(id, name, color), RefreshSummary, ShowError);
     private async Task AddHabitAsync()
     {
         var name = NewHabitName.Trim(); if (name.Length == 0) return;
@@ -298,23 +453,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsEmpty));
     }
     private void UpdateDateText() => DateText = $"Сегодня · {DateTime.Now.ToString("dddd, d MMMM", Russian)}";
-    private void OnTick(object? sender, EventArgs e)
-    {
-        if (DateTime.Today == _day) return;
-        _day = DateTime.Today;
-        foreach (var h in Habits) h.RefreshDays();
-        UpdateDateText(); RefreshSummary();
-    }
     private void ShowError(Exception ex) => _dialogs.ShowError("Ошибка базы данных", ex.Message);
 }
+/// Конвертер сравнения строк для привязки выбора цвета
 public sealed class StringEqualsConverter : IValueConverter
 {
+    /// Возвращает true, если значение совпадает с параметром
     public object Convert(object? v, Type t, object? p, CultureInfo c) => string.Equals(v as string, p as string, StringComparison.OrdinalIgnoreCase);
+    /// Возвращает цвет параметра при выборе радиокнопки
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => v is true && p is string s ? s : Binding.DoNothing;
 }
+/// Точка входа приложения и корень композиции
 public partial class App : Application
 {
     private MainViewModel? _vm;
+    /// Создаёт БД, сервисы, ViewModel и показывает главное окно
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -323,7 +476,7 @@ public partial class App : Application
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HabitTracker", "habits.db");
             var factory = new AppDbContextFactory(path);
             using (var db = factory.CreateDbContext()) db.Database.EnsureCreated();
-            _vm = new(new HabitRepository(factory), new DialogService());
+            _vm = new(new HabitRepository(factory), new DialogService(), new DayChangeNotifier());
             MainWindow = new MainWindow(_vm); MainWindow.Show();
         }
         catch (Exception ex)
@@ -332,10 +485,13 @@ public partial class App : Application
             Shutdown(1);
         }
     }
+    /// Освобождает ресурсы ViewModel при выходе из приложения
     protected override void OnExit(ExitEventArgs e) { _vm?.Dispose(); base.OnExit(e); }
 }
+/// Главное окно: только визуальная инициализация и привязка DataContext
 public partial class MainWindow : Window
 {
+    /// Создаёт окно, привязывает ViewModel и запускает загрузку данных
     public MainWindow(MainViewModel vm)
     {
         InitializeComponent();
