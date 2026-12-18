@@ -1,4 +1,3 @@
-// Habit Tracker — весь C#-код в одном файле (MVVM + EF Core + SQLite).
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.ObjectModel;
@@ -39,7 +38,7 @@ public sealed class HabitEntry
     /// Дата, за которую поставлена отметка.
     public DateOnly Date { get; set; }
 }
-/// Контекст EF Core для базы данных SQLite.
+/// Контекст EF Core для базы данных 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     /// Таблица привычек.
@@ -158,7 +157,7 @@ public sealed class DialogService : IDialogService
 public static class WindowChrome
 {
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-    /// Включает тёмный заголовок окна в Windows 10/11.
+    /// Включает тёмный заголовок окна
     public static void ApplyDarkTitleBar(Window window)
     {
         try
