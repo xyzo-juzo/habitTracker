@@ -19,19 +19,20 @@
 
 ## Архитектура
 
-Проект построен по паттерну **MVVM** и разделён на слои:
+Проект построен по паттерну **MVVM** и разделён на папки:
 
 | Слой | Расположение | Назначение |
 | --- | --- | --- |
-| Представление | `MainWindow.xaml`, `App.xaml` | Разметка, стили, шаблоны данных, привязки |
-| ViewModel | `HabitTracker.cs` | Состояние экрана, команды, вычисляемые свойства |
-| Модели | `HabitTracker.cs` | Сущности предметной области (`Habit`, `HabitEntry`) |
-| Сервисы | `HabitTracker.cs` | Репозиторий, диалоги, оформление окна |
-| Данные | `HabitTracker.cs` | `DbContext` и фабрика контекстов EF Core |
+| Представление | `view/` | Разметка, стили, шаблоны данных, привязки, code-behind окна, конвертеры и реализация диалогов |
+| ViewModel | `viewmodels/` | Состояние экрана, команды, вычисляемые свойства, валидация ввода |
+| Инфраструктура MVVM | `mvvm/` | `ObservableObject` и `AsyncRelayCommand` |
+| Модель и данные | `model/` | Сущности (`Habit`, `HabitEntry`), `DbContext`, фабрика контекстов, репозиторий, инициализация БД |
+| Сервис даты | `data/` | `IDayChangeNotifier` и `DayChangeNotifier` — отслеживание смены дня |
 
-Весь C#-код намеренно объединён в один компактный файл `HabitTracker.cs`.
-Слои не перемешаны: классы сгруппированы по назначению и находятся в общем
-пространстве имён `HabitTracker`.
+Каждой папке соответствует своё пространство имён: `HabitTracker.View`,
+`HabitTracker.ViewModels`, `HabitTracker.MVVM`, `HabitTracker.Model`,
+`HabitTracker.Data`. ViewModel не ссылается на View: диалоги вызываются через
+интерфейс `IDialogService`, реализация которого находится в `view/`.
 
 ## База данных
 
@@ -46,9 +47,12 @@
 
 | Файл / папка | Назначение |
 | --- | --- |
-| `HabitTracker.cs` | Весь C#-код: модели, EF Core, репозиторий, ViewModels, команды, `App` и `MainWindow` |
-| `App.xaml` | Ресурсы приложения и точка входа WPF |
-| `MainWindow.xaml` | Стили, разметка, карточка привычки, пустое состояние |
+| `CompositionRoot.cs` | Корень композиции: инициализация БД, создание сервисов и `MainViewModel` |
+| `model/` | Сущности, EF Core, репозиторий, инициализация БД |
+| `viewmodels/` | `MainViewModel`, `HabitViewModel`, `HabitDayViewModel`, `IDialogService` |
+| `mvvm/` | `ObservableObject`, `AsyncRelayCommand` |
+| `view/` | `App.xaml`, `MainWindow.xaml`, `DialogService`, конвертер, оформление окна |
+| `data/` | `IDayChangeNotifier`, `DayChangeNotifier` |
 | `HabitTracker.csproj` | Настройки проекта и пакет EF Core SQLite |
 | `.gitignore` | Исключение сборки и локальной базы из Git |
 | `docs/Отчёт.md` | Текст курсовой работы |

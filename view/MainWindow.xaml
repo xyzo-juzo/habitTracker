@@ -1,8 +1,8 @@
-<Window x:Class="HabitTracker.MainWindow"
+<Window x:Class="HabitTracker.View.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:HabitTracker"
-        xmlns:converters="clr-namespace:HabitTracker"
+        xmlns:vm="clr-namespace:HabitTracker.ViewModels"
+        xmlns:converters="clr-namespace:HabitTracker.View"
         Title="Трекер привычек"
         Height="760"
         Width="1000"
@@ -373,6 +373,10 @@
                     </Grid>
                     <!-- Режим редактирования названия и цвета -->
                     <Grid Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -382,7 +386,6 @@
                         <TextBox Grid.Column="0"
                                  Style="{StaticResource InputBox}"
                                  Height="40"
-                                 MaxLength="60"
                                  Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}">
                             <TextBox.InputBindings>
                                 <KeyBinding Key="Enter" Command="{Binding SaveEditCommand}" />
@@ -418,6 +421,14 @@
                                 Height="40"
                                 Margin="8,0,0,0"
                                 Command="{Binding CancelEditCommand}" />
+                        <TextBlock Grid.Row="1"
+                                   Grid.Column="0"
+                                   Grid.ColumnSpan="4"
+                                   Text="Название не должно быть длиннее 60 символов"
+                                   Margin="14,8,0,0"
+                                   FontSize="12"
+                                   Foreground="#FF6B81"
+                                   Visibility="{Binding IsEditNameTooLong, Converter={StaticResource BoolToVisibility}}" />
                     </Grid>
                 </Grid>
             </Border>
@@ -472,45 +483,51 @@
                 BorderThickness="1"
                 CornerRadius="14"
                 Padding="10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="NameBox"
-                         Style="{StaticResource InputBox}"
-                         Height="44"
-                         MaxLength="60"
-                         Text="{Binding NewHabitName, UpdateSourceTrigger=PropertyChanged}">
-                    <TextBox.InputBindings>
-                        <KeyBinding Key="Enter" Command="{Binding AddHabitCommand}" />
-                    </TextBox.InputBindings>
-                </TextBox>
-                <StackPanel Grid.Column="1"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Margin="14,0">
-                    <RadioButton Style="{StaticResource ColorSwatch}" Background="#7C5CFF" GroupName="HabitColor"
-                                 IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#7C5CFF, Mode=TwoWay}" />
-                    <RadioButton Style="{StaticResource ColorSwatch}" Background="#38BDF8" GroupName="HabitColor"
-                                 IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#38BDF8, Mode=TwoWay}" />
-                    <RadioButton Style="{StaticResource ColorSwatch}" Background="#4ADE80" GroupName="HabitColor"
-                                 IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#4ADE80, Mode=TwoWay}" />
-                    <RadioButton Style="{StaticResource ColorSwatch}" Background="#FBBF24" GroupName="HabitColor"
-                                 IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#FBBF24, Mode=TwoWay}" />
-                    <RadioButton Style="{StaticResource ColorSwatch}" Background="#F472B6" GroupName="HabitColor"
-                                 IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#F472B6, Mode=TwoWay}" />
-                    <RadioButton Style="{StaticResource ColorSwatch}" Background="#FB7185" GroupName="HabitColor" Margin="0"
-                                 IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#FB7185, Mode=TwoWay}" />
-                </StackPanel>
-                <Button Grid.Column="2"
-                        Content="Добавить"
-                        Style="{StaticResource AddButton}"
-                        Height="44"
-                        MinWidth="124"
-                        Command="{Binding AddHabitCommand}" />
-            </Grid>
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="NameBox"
+                             Style="{StaticResource InputBox}"
+                             Height="44"
+                             Text="{Binding NewHabitName, UpdateSourceTrigger=PropertyChanged}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding AddHabitCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="14,0">
+                        <RadioButton Style="{StaticResource ColorSwatch}" Background="#7C5CFF" GroupName="HabitColor"
+                                     IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#7C5CFF, Mode=TwoWay}" />
+                        <RadioButton Style="{StaticResource ColorSwatch}" Background="#38BDF8" GroupName="HabitColor"
+                                     IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#38BDF8, Mode=TwoWay}" />
+                        <RadioButton Style="{StaticResource ColorSwatch}" Background="#4ADE80" GroupName="HabitColor"
+                                     IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#4ADE80, Mode=TwoWay}" />
+                        <RadioButton Style="{StaticResource ColorSwatch}" Background="#FBBF24" GroupName="HabitColor"
+                                     IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#FBBF24, Mode=TwoWay}" />
+                        <RadioButton Style="{StaticResource ColorSwatch}" Background="#F472B6" GroupName="HabitColor"
+                                     IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#F472B6, Mode=TwoWay}" />
+                        <RadioButton Style="{StaticResource ColorSwatch}" Background="#FB7185" GroupName="HabitColor" Margin="0"
+                                     IsChecked="{Binding SelectedColor, Converter={StaticResource StringEquals}, ConverterParameter=#FB7185, Mode=TwoWay}" />
+                    </StackPanel>
+                    <Button Grid.Column="2"
+                            Content="Добавить"
+                            Style="{StaticResource AddButton}"
+                            Height="44"
+                            MinWidth="124"
+                            Command="{Binding AddHabitCommand}" />
+                </Grid>
+                <TextBlock Text="Название не должно быть длиннее 60 символов"
+                           Margin="14,8,0,0"
+                           FontSize="12"
+                           Foreground="#FF6B81"
+                           Visibility="{Binding IsNewHabitNameTooLong, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
         </Border>
         <!-- Прогресс на сегодня -->
         <Border Grid.Row="2"
